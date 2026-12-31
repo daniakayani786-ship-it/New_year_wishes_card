@@ -12,13 +12,13 @@ function compressImage(file) {
       const img = new Image();
       img.onload = function () {
         const canvas = document.createElement("canvas");
-        const maxW = 140;
+        const maxW = 400;
         const scale = maxW / img.width;
         canvas.width = maxW;
         canvas.height = img.height * scale;
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.35));
+        resolve(canvas.toDataURL("image/jpeg", 0.65));
       };
       img.src = e.target.result;
     };
@@ -26,15 +26,26 @@ function compressImage(file) {
   });
 }
 
-window.addEventListener("DOMContentLoaded", function () {
+window.addEventListener("DOMContentLoaded", async function () {
   const hash = window.location.hash.substring(1);
   if (hash) {
+    document.getElementById("creator-screen").classList.add("hidden");
     try {
-      cardData = JSON.parse(decodeURIComponent(atob(hash)));
-      document.getElementById("creator-screen").classList.add("hidden");
+      if (hash.startsWith("cloud_")) {
+        const pasteId = hash.replace("cloud_", "");
+        const res = await fetch("https://dpaste.com" + pasteId + ".txt");
+        if (!res.ok) throw new Error("Card not found");
+        const textData = await res.text();
+        cardData = JSON.parse(textData);
+      } else {
+        cardData = JSON.parse(decodeURIComponent(atob(hash)));
+      }
       document.getElementById("pin-screen").classList.remove("hidden");
       document.getElementById("share-box").classList.add("hidden");
-    } catch (e) {}
+    } catch (e) {
+      alert("Card link expired or broken. Creating a new card...");
+      document.getElementById("creator-screen").classList.remove("hidden");
+    }
   }
 
   document.getElementById("createBtn").addEventListener("click", createCard);
@@ -60,7 +71,7 @@ async function toggleRecording() {
   if (!mediaRecorder || mediaRecorder.state === "inactive") {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaRecorder = new MediaRecorder(stream, { audioBitsPerSecond: 12000 });
+      mediaRecorder = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
       audioChunks = [];
 
       mediaRecorder.ondataavailable = function (event) {
@@ -82,9 +93,9 @@ async function toggleRecording() {
 
       mediaRecorder.start();
       btn.innerText = "⏹️ Stop Recording";
-      if (status) status.innerText = "Recording... Speak for 4-5 seconds max";
+      if (status) status.innerText = "Recording... Speak now";
     } catch (err) {
-      alert("Microphone permission denied or site is not on HTTPS.");
+      alert("Microphone permission denied.");
     }
   } else {
     mediaRecorder.stop();
@@ -107,7 +118,8 @@ async function createCard() {
   }
 
   const btn = document.getElementById("createBtn");
-  btn.innerText = "⏳ Preparing Card & Photos...";
+  btn.innerText = "⏳ Generating Short Shareable Link...";
+  btn.disabled = true;
 
   const f1 = document.getElementById("img1").files[0];
   const f2 = document.getElementById("img2").files[0];
@@ -134,24 +146,45 @@ async function createCard() {
     audio: recordedAudioBase64
   };
 
-  const encoded = btoa(encodeURIComponent(JSON.stringify(cardData)));
-  generatedLink = window.location.href.split("#")[0] + "#" + encoded;
-  document.getElementById("shareLinkBox").value = generatedLink;
+  try {
+    const formData = new URLSearchParams();
+    formData.append("content", JSON.stringify(cardData));
+    formData.append("syntax", "json");
+    formData.append("expiry_days", "30");
 
+    const response = await fetch("https://dpaste.com", {
+      method: "POST",
+      body: formData
+    });
+
+    if (!response.ok) throw new Error("Upload failed");
+    const pasteUrl = (await response.text()).trim();
+    const pasteId = pasteUrl.split("/").filter(Boolean).pop();
+
+    generatedLink = window.location.href.split("#")[0] + "#cloud_" + pasteId;
+  } catch (err) {
+    // Fallback if offline or API blocked
+    const encoded = btoa(encodeURIComponent(JSON.stringify(cardData)));
+    generatedLink = window.location.href.split("#")[0] + "#" + encoded;
+  }
+
+  document.getElementById("shareLinkBox").value = generatedLink;
   btn.innerText = "🎆 CREATE 2027 SURPRISE CARD 🎆";
+  btn.disabled = false;
   document.getElementById("creator-screen").classList.add("hidden");
   document.getElementById("pin-screen").classList.remove("hidden");
 }
 
 async function shareAnywhere() {
   const linkToShare = generatedLink || document.getElementById("shareLinkBox").value;
-  const msg = "🎆 I made a special New Year 2027 Surprise Card for " + cardData.name + "! Open it here (Secret PIN 🔒):\n" + linkToShare;
+  const msg = "🎆 I made a special New Year 2027 Surprise Card for " + cardData.name + "! Open it here (Secret PIN 🔒):";
 
   if (navigator.share) {
     try {
       await navigator.share({
         title: "Happy New Year 2027 🎆",
-        text: msg
+        text: msg,
+        url: linkToShare
       });
       return;
     } catch (e) {
@@ -159,7 +192,7 @@ async function shareAnywhere() {
     }
   }
 
-  window.open("https://whatsapp.com" + encodeURIComponent(msg), "_blank");
+  window.open("https://whatsapp.com" + encodeURIComponent(msg + "\n" + linkToShare), "_blank");
 }
 
 function unlockCard() {
