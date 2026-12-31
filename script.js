@@ -12,13 +12,13 @@ function compressImage(file) {
       const img = new Image();
       img.onload = function () {
         const canvas = document.createElement("canvas");
-        const maxW = 400;
+        const maxW = 350;
         const scale = maxW / img.width;
         canvas.width = maxW;
         canvas.height = img.height * scale;
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.65));
+        resolve(canvas.toDataURL("image/jpeg", 0.6));
       };
       img.src = e.target.result;
     };
@@ -31,19 +31,20 @@ window.addEventListener("DOMContentLoaded", async function () {
   if (hash) {
     document.getElementById("creator-screen").classList.add("hidden");
     try {
-      if (hash.startsWith("cloud_")) {
-        const pasteId = hash.replace("cloud_", "");
-        const res = await fetch("https://dpaste.com" + pasteId + ".txt");
+      if (hash.startsWith("blob_")) {
+        const blobId = hash.replace("blob_", "");
+        const res = await fetch("https://jsonblob.com" + blobId, {
+          headers: { "Accept": "application/json" }
+        });
         if (!res.ok) throw new Error("Card not found");
-        const textData = await res.text();
-        cardData = JSON.parse(textData);
+        cardData = await res.json();
       } else {
         cardData = JSON.parse(decodeURIComponent(atob(hash)));
       }
       document.getElementById("pin-screen").classList.remove("hidden");
       document.getElementById("share-box").classList.add("hidden");
     } catch (e) {
-      alert("Card link expired or broken. Creating a new card...");
+      alert("Card link expired or failed to load.");
       document.getElementById("creator-screen").classList.remove("hidden");
     }
   }
@@ -118,7 +119,7 @@ async function createCard() {
   }
 
   const btn = document.getElementById("createBtn");
-  btn.innerText = "⏳ Generating Short Shareable Link...";
+  btn.innerText = "⏳ Saving Card Online...";
   btn.disabled = true;
 
   const f1 = document.getElementById("img1").files[0];
@@ -147,25 +148,25 @@ async function createCard() {
   };
 
   try {
-    const formData = new URLSearchParams();
-    formData.append("content", JSON.stringify(cardData));
-    formData.append("syntax", "json");
-    formData.append("expiry_days", "30");
-
-    const response = await fetch("https://dpaste.com", {
+    const response = await fetch("https://jsonblob.com", {
       method: "POST",
-      body: formData
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: JSON.stringify(cardData)
     });
 
     if (!response.ok) throw new Error("Upload failed");
-    const pasteUrl = (await response.text()).trim();
-    const pasteId = pasteUrl.split("/").filter(Boolean).pop();
+    const locationHeader = response.headers.get("Location") || response.headers.get("x-jsonblob");
+    const blobId = locationHeader.split("/").pop();
 
-    generatedLink = window.location.href.split("#")[0] + "#cloud_" + pasteId;
+    generatedLink = window.location.href.split("#")[0] + "#blob_" + blobId;
   } catch (err) {
-    // Fallback if offline or API blocked
-    const encoded = btoa(encodeURIComponent(JSON.stringify(cardData)));
-    generatedLink = window.location.href.split("#")[0] + "#" + encoded;
+    alert("Cloud save error: " + err.message);
+    btn.innerText = "🎆 CREATE 2027 SURPRISE CARD 🎆";
+    btn.disabled = false;
+    return;
   }
 
   document.getElementById("shareLinkBox").value = generatedLink;
