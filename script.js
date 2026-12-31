@@ -12,13 +12,13 @@ function compressImage(file) {
       const img = new Image();
       img.onload = function () {
         const canvas = document.createElement("canvas");
-        const maxW = 350;
+        const maxW = 300;
         const scale = maxW / img.width;
         canvas.width = maxW;
         canvas.height = img.height * scale;
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.6));
+        resolve(canvas.toDataURL("image/jpeg", 0.55));
       };
       img.src = e.target.result;
     };
@@ -31,11 +31,9 @@ window.addEventListener("DOMContentLoaded", async function () {
   if (hash) {
     document.getElementById("creator-screen").classList.add("hidden");
     try {
-      if (hash.startsWith("blob_")) {
-        const blobId = hash.replace("blob_", "");
-        const res = await fetch("https://jsonblob.com" + blobId, {
-          headers: { "Accept": "application/json" }
-        });
+      if (hash.startsWith("np_")) {
+        const binId = hash.replace("np_", "");
+        const res = await fetch("https://npoint.io" + binId);
         if (!res.ok) throw new Error("Card not found");
         cardData = await res.json();
       } else {
@@ -44,7 +42,7 @@ window.addEventListener("DOMContentLoaded", async function () {
       document.getElementById("pin-screen").classList.remove("hidden");
       document.getElementById("share-box").classList.add("hidden");
     } catch (e) {
-      alert("Card link expired or failed to load.");
+      alert("Card link expired or broken.");
       document.getElementById("creator-screen").classList.remove("hidden");
     }
   }
@@ -72,7 +70,7 @@ async function toggleRecording() {
   if (!mediaRecorder || mediaRecorder.state === "inactive") {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaRecorder = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
+      mediaRecorder = new MediaRecorder(stream, { audioBitsPerSecond: 20000 });
       audioChunks = [];
 
       mediaRecorder.ondataavailable = function (event) {
@@ -119,7 +117,7 @@ async function createCard() {
   }
 
   const btn = document.getElementById("createBtn");
-  btn.innerText = "⏳ Saving Card Online...";
+  btn.innerText = "⏳ Creating Shareable Link...";
   btn.disabled = true;
 
   const f1 = document.getElementById("img1").files[0];
@@ -148,25 +146,19 @@ async function createCard() {
   };
 
   try {
-    const response = await fetch("https://jsonblob.com", {
+    const response = await fetch("https://npoint.io", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Accept": "application/json"
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(cardData)
     });
 
-    if (!response.ok) throw new Error("Upload failed");
-    const locationHeader = response.headers.get("Location") || response.headers.get("x-jsonblob");
-    const blobId = locationHeader.split("/").pop();
-
-    generatedLink = window.location.href.split("#")[0] + "#blob_" + blobId;
+    if (!response.ok) throw new Error("npoint failed");
+    const result = await response.json();
+    generatedLink = window.location.href.split("#")[0] + "#np_" + result.id;
   } catch (err) {
-    alert("Cloud save error: " + err.message);
-    btn.innerText = "🎆 CREATE 2027 SURPRISE CARD 🎆";
-    btn.disabled = false;
-    return;
+    // Automatic fallback if cloud is blocked on network
+    const encoded = btoa(encodeURIComponent(JSON.stringify(cardData)));
+    generatedLink = window.location.href.split("#")[0] + "#" + encoded;
   }
 
   document.getElementById("shareLinkBox").value = generatedLink;
