@@ -52,7 +52,10 @@
 
     <div class="box">
       <h3>4. Voice Note (Optional)</h3>
-      <input type="file" id="audioFile" accept="audio/*">
+      <p class="hint">Record your voice wish directly using your microphone:</p>
+      <button type="button" id="recBtn" class="small-btn" style="background: #e63946; color: white; width: 100%; padding: 12px; font-weight: bold;">🎤 Record Voice</button>
+      <p id="recStatus" class="hint" style="margin-top: 8px; text-align: center;"></p>
+      <audio id="audioPreview" controls style="display:none; width: 100%; margin-top: 10px;"></audio>
     </div>
 
     <div class="box">
@@ -135,3 +138,5 @@ May 2027 fill your life with peace, good health, new opportunities, and countles
   <script src="script.js"></script>
 </body>
 </html>
+EOF
+  
