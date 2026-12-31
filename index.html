@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>New Year 2027 Surprise Maker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- 1. CREATOR FORM SCREEN -->
+  <div id="creator-screen" class="container">
+    <div class="header-badge">🎆 NEW YEAR 2027 EDITION 🎆</div>
+    <h1>Make a New Year Surprise</h1>
+    <p class="subtitle">Create a PIN-protected 2027 surprise card with popping stars, memories & a heartfelt New Year letter.</p>
+
+    <div class="box">
+      <h3>1. Who is this 2027 wish for?</h3>
+      <label>Their name</label>
+      <input type="text" id="friendName" placeholder="e.g. Ayesha, Bestie, Family...">
+    </div>
+
+    <div class="box">
+      <h3>2. Four New Year Wishing Stars ⭐</h3>
+      <p class="hint">Each golden star reveals a 2027 blessing when tapped.</p>
+      <div class="grid-2">
+        <input type="text" id="b1a" value="May 2027 bring">
+        <input type="text" id="b1b" value="endless happiness ✨">
+        <input type="text" id="b2a" value="Wishing you massive">
+        <input type="text" id="b2b" value="success & growth 🚀">
+        <input type="text" id="b3a" value="May every dream">
+        <input type="text" id="b3b" value="come true 💫">
+        <input type="text" id="b4a" value="Cheers to a year">
+        <input type="text" id="b4b" value="full of blessings 🥂">
+      </div>
+    </div>
+
+    <div class="box">
+      <h3>3. Sweet Memories From Gallery (Optional)</h3>
+      <p class="hint">Choose up to 2 photos from your gallery (auto-compressed so they open on your friend's phone too!):</p>
+      <div class="photo-row">
+        <input type="file" id="img1" accept="image/*">
+        <input type="text" id="cap1" value="Best memory of 2026 ✨">
+      </div>
+      <div class="photo-row">
+        <input type="file" id="img2" accept="image/*">
+        <input type="text" id="cap2" value="Cheers to 2027! 🎆">
+      </div>
+    </div>
+
+    <div class="box">
+      <h3>4. Voice Note (Optional)</h3>
+      <input type="file" id="audioFile" accept="audio/*">
+    </div>
+
+    <div class="box">
+      <h3>5. Your New Year 2027 Letter</h3>
+      <textarea id="letterText" rows="5">Happy New Year 2027!
+As this new year begins, I want to thank you for making the past year so memorable.
+May 2027 fill your life with peace, good health, new opportunities, and countless reasons to smile every single day.</textarea>
+      <label>Sign-off</label>
+      <input type="text" id="signOff" value="Warmest wishes for 2027 ✨">
+    </div>
+
+    <div class="box">
+      <h3>6. Final Blessing Note</h3>
+      <textarea id="finalMsg" rows="2">Here is to 365 new days of joy, laughter, and success. Have a wonderful New Year 2027!</textarea>
+    </div>
+
+    <div class="box">
+      <h3>7. Secret PIN Lock 🔒</h3>
+      <p class="hint">Set a 4 to 6 digit PIN to lock your 2027 card.</p>
+      <input type="text" id="secretPin" placeholder="e.g. 2027">
+    </div>
+
+    <button type="button" id="createBtn" class="main-btn">🎆 CREATE 2027 SURPRISE CARD 🎆</button>
+  </div>
+
+  <!-- 2. SHARE & PIN UNLOCK SCREEN -->
+  <div id="pin-screen" class="container hidden center">
+    <div class="header-badge">🎁 2027 CARD READY 🎁</div>
+    <h1>A New Year Surprise Awaits!</h1>
+    <p class="subtitle">Share the link on WhatsApp, Instagram or TikTok and send the PIN separately!</p>
+
+    <div id="share-box" class="box">
+      <h3>📤 Share Your 2027 Card</h3>
+      <input type="text" id="shareLinkBox" readonly>
+      <div class="btn-row">
+        <button type="button" id="copyBtn" class="small-btn">📋 Copy Link</button>
+        <button type="button" id="waBtn" class="small-btn whatsapp">🚀 Share Anywhere</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <h3>🔒 Enter Secret PIN to Open</h3>
+      <input type="password" id="enterPin" placeholder="Enter PIN">
+      <button type="button" id="unlockBtn" class="main-btn">UNLOCK 2027 SURPRISE 🎉</button>
+      <p id="pin-error" class="error"></p>
+    </div>
+  </div>
+
+  <!-- 3. SURPRISE VIEW SCREEN -->
+  <div id="surprise-screen" class="container hidden center">
+    <div class="header-badge">✨ WELCOME 2027 ✨</div>
+    <h1 id="displayTitle">Happy New Year 2027! 🎆</h1>
+    <p class="subtitle">Tap each glowing star below to reveal your 2027 blessings!</p>
+
+    <div id="balloons-area" class="balloons"></div>
+
+    <div id="audio-area" class="box hidden">
+      <h3>🎧 New Year Voice Wish</h3>
+      <audio id="player" controls></audio>
+    </div>
+
+    <div id="photos-area" class="gallery"></div>
+
+    <div class="box letter-card">
+      <h3>💌 New Year 2027 Letter</h3>
+      <div id="displayLetter" class="scroll-letter"></div>
+      <h4 id="displaySign"></h4>
+    </div>
+
+    <div class="box final-box">
+      <p id="displayFinal"></p>
+    </div>
+
+    <div class="btn-row">
+      <button type="button" id="shareAgainBtn" class="small-btn whatsapp">🚀 Share Card</button>
+      <button type="button" id="resetBtn" class="small-btn">✨ Make Another</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
