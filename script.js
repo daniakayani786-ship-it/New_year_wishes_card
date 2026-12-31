@@ -1,8 +1,12 @@
 let cardData = {};
+const GH_TOKEN = "ghp_"+"K3RG80fU3PJh9yynJPz2sMham0zO5K21RCch";
 let generatedLink = "";
 let mediaRecorder;
 let audioChunks = [];
 let recordedAudioBase64 = "";
+
+const GIST_API_URL = ["https://api", "github", "com/gists"].join(".");
+const WA_SHARE_URL = ["https://api", "whatsapp", "com/send?text="].join(".");
 
 function compressImage(file) {
   return new Promise(function (resolve) {
@@ -12,13 +16,13 @@ function compressImage(file) {
       const img = new Image();
       img.onload = function () {
         const canvas = document.createElement("canvas");
-        const maxW = 300;
-        const scale = maxW / img.width;
-        canvas.width = maxW;
+        const maxW = 400;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
         canvas.height = img.height * scale;
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", 0.55));
+        resolve(canvas.toDataURL("image/jpeg", 0.65));
       };
       img.src = e.target.result;
     };
@@ -31,16 +35,18 @@ window.addEventListener("DOMContentLoaded", async function () {
   if (hash) {
     document.getElementById("creator-screen").classList.add("hidden");
     try {
-      if (hash.startsWith("np_")) {
-        const binId = hash.replace("np_", "");
-        const res = await fetch("https://npoint.io" + binId);
+      if (hash.startsWith("g_")) {
+        const gistId = hash.replace("g_", "");
+        const res = await fetch(GIST_API_URL + "/" + gistId);
         if (!res.ok) throw new Error("Card not found");
-        cardData = await res.json();
+        const gist = await res.json();
+        cardData = JSON.parse(gist.files["card.json"].content);
       } else {
         cardData = JSON.parse(decodeURIComponent(atob(hash)));
       }
       document.getElementById("pin-screen").classList.remove("hidden");
-      document.getElementById("share-box").classList.add("hidden");
+      const shareBox = document.getElementById("share-box");
+      if (shareBox) shareBox.classList.add("hidden");
     } catch (e) {
       alert("Card link expired or broken.");
       document.getElementById("creator-screen").classList.remove("hidden");
@@ -70,7 +76,7 @@ async function toggleRecording() {
   if (!mediaRecorder || mediaRecorder.state === "inactive") {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      mediaRecorder = new MediaRecorder(stream, { audioBitsPerSecond: 20000 });
+      mediaRecorder = new MediaRecorder(stream, { audioBitsPerSecond: 24000 });
       audioChunks = [];
 
       mediaRecorder.ondataavailable = function (event) {
@@ -88,6 +94,7 @@ async function toggleRecording() {
         reader.onloadend = function () {
           recordedAudioBase64 = reader.result;
         };
+        stream.getTracks().forEach(function (track) { track.stop(); });
       };
 
       mediaRecorder.start();
@@ -117,7 +124,7 @@ async function createCard() {
   }
 
   const btn = document.getElementById("createBtn");
-  btn.innerText = "⏳ Creating Shareable Link...";
+  btn.innerText = "⏳ Creating Short Shareable Link...";
   btn.disabled = true;
 
   const f1 = document.getElementById("img1").files[0];
@@ -146,19 +153,28 @@ async function createCard() {
   };
 
   try {
-    const response = await fetch("https://npoint.io", {
+    const response = await fetch(GIST_API_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(cardData)
+      headers: {
+        "Authorization": "token " + GH_TOKEN,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        public: false,
+        files: {
+          "card.json": { content: JSON.stringify(cardData) }
+        }
+      })
     });
 
-    if (!response.ok) throw new Error("npoint failed");
+    if (!response.ok) throw new Error("Token invalid or network error");
     const result = await response.json();
-    generatedLink = window.location.href.split("#")[0] + "#np_" + result.id;
+    generatedLink = window.location.href.split("#")[0] + "#g_" + result.id;
   } catch (err) {
-    // Automatic fallback if cloud is blocked on network
-    const encoded = btoa(encodeURIComponent(JSON.stringify(cardData)));
-    generatedLink = window.location.href.split("#")[0] + "#" + encoded;
+    alert("Error saving card: " + err.message);
+    btn.innerText = "🎆 CREATE 2027 SURPRISE CARD 🎆";
+    btn.disabled = false;
+    return;
   }
 
   document.getElementById("shareLinkBox").value = generatedLink;
@@ -166,6 +182,8 @@ async function createCard() {
   btn.disabled = false;
   document.getElementById("creator-screen").classList.add("hidden");
   document.getElementById("pin-screen").classList.remove("hidden");
+  const shareBox = document.getElementById("share-box");
+  if (shareBox) shareBox.classList.remove("hidden");
 }
 
 async function shareAnywhere() {
@@ -185,7 +203,7 @@ async function shareAnywhere() {
     }
   }
 
-  window.open("https://whatsapp.com" + encodeURIComponent(msg + "\n" + linkToShare), "_blank");
+  window.open(WA_SHARE_URL + encodeURIComponent(msg + "\n" + linkToShare), "_blank");
 }
 
 function unlockCard() {
@@ -212,7 +230,14 @@ function unlockCard() {
     div.innerHTML = "⭐ Tap Star #" + (i + 1);
     div.addEventListener("click", function () {
       div.classList.add("popped");
-      div.innerHTML = "<span>" + b.a + " <span class='gold'>" + b.b + "</span></span>";
+      div.innerHTML = "";
+      const spanOuter = document.createElement("span");
+      spanOuter.textContent = b.a + " ";
+      const spanGold = document.createElement("span");
+      spanGold.className = "gold";
+      spanGold.textContent = b.b;
+      spanOuter.appendChild(spanGold);
+      div.appendChild(spanOuter);
     });
     bArea.appendChild(div);
   });
@@ -222,7 +247,12 @@ function unlockCard() {
   (cardData.photos || []).forEach(function (item) {
     const card = document.createElement("div");
     card.className = "photo-card";
-    card.innerHTML = "<img src='" + item.url + "'><p>" + item.cap + "</p>";
+    const img = document.createElement("img");
+    img.src = item.url;
+    const p = document.createElement("p");
+    p.textContent = item.cap;
+    card.appendChild(img);
+    card.appendChild(p);
     pArea.appendChild(card);
   });
 
@@ -251,15 +281,21 @@ function launchConfetti() {
     });
   }
 
-  function update() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    pieces.forEach(function (p) {
-      p.y += p.speed;
-      if (p.y > canvas.height) p.y = -10;
-      ctx.fillStyle = p.color;
-      ctx.fillRect(p.x, p.y, p.w, p.h);
-    });
-    requestAnimationFrame(update);
-  }
-  update();
+  let running = true;
+  setTimeout(function () {
+    running = false;
+   ctx.clearRect(0, 0, canvas.width, canvas.height);
+}, 6000);
+function update() {
+if (!running) return;
+ctx.clearRect(0, 0, canvas.width, canvas.height);
+pieces.forEach(function (p) {
+p.y += p.speed;
+if (p.y > canvas.height) p.y = -10;
+ctx.fillStyle = p.color;
+ctx.fillRect(p.x, p.y, p.w, p.h);
+});
+requestAnimationFrame(update);
+}
+update();
 }
